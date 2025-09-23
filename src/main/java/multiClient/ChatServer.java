@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ChatServer {
     private static final int PORT = 5000;
-    private static List<ClientHandler> clients = new CopyOnWriteArrayList<>();
+    private static final List<ClientHandler> clients = new CopyOnWriteArrayList<>();
 
     static void main(String[] args) {
         System.out.println("Server started on port " + PORT);
