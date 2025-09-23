@@ -19,6 +19,7 @@ public class ChatServer {
         try (ServerSocket serverSocket = new ServerSocket(PORT)) {
             while (true) {
                 Socket socket = serverSocket.accept();
+                if(socket.isConnected()) System.out.println("New Client connected "+socket.getLocalSocketAddress());
                 ClientHandler clientHandler = new ClientHandler(socket);
                 clients.add(clientHandler);
                 new Thread(clientHandler).start();
