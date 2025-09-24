@@ -144,6 +144,10 @@ public class WebServer{
     }
 
     static void main() {
-        initServer(8080,Runtime.getRuntime().availableProcessors());
+        final int PORT = 8080;
+        final int SIZE_OF_THREAD_POOL = Runtime.getRuntime().availableProcessors();
+
+        initServer(PORT,SIZE_OF_THREAD_POOL);
+
     }
 }
