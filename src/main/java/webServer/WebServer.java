@@ -4,6 +4,9 @@ import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -49,34 +52,49 @@ public class WebServer{
             try {
                 String requestLine = inputStream.readLine();
                 if (requestLine == null || requestLine.isEmpty()) return;
+
                 System.out.println(requestLine);
-                // Extract the path
+                // Extract method + path
                 String[] parts = requestLine.split(" ");
                 String method = parts[0];
                 String path = parts.length > 1 ? parts[1] : "/";
 
-                // Print headers
+                boolean isWebSocket = false;
+                String webSocketKey = null;
+
+                // Read headers
                 String header;
                 while ((header = inputStream.readLine()) != null && !header.isEmpty()) {
                     System.out.println(header);
+
+                    // Detect WebSocket upgrade request
+                    if (header.toLowerCase().startsWith("upgrade:") &&
+                            header.toLowerCase().contains("websocket")) {
+                        isWebSocket = true;
+                    }
+                    if (header.toLowerCase().startsWith("sec-websocket-key:")) {
+                        webSocketKey = header.split(":", 2)[1].trim();
+                    }
                 }
-                if(!"GET".equalsIgnoreCase(method) && path.startsWith("/")){
-                    sendResponse(405,"<h1>Get method only allowed</h1>");
+
+                // Handle WebSocket upgrade
+                if (isWebSocket && webSocketKey != null) {
+                    doWebSocketHandshake(webSocketKey);
+                    return;
                 }
-                // Switch routes
+
+                // Only GET allowed
+                if (!"GET".equalsIgnoreCase(method)) {
+                    sendResponse(405, "<h1>GET method only allowed</h1>");
+                    return;
+                }
+
+                // Route handling
                 switch (path) {
-                    case "/":
-                        sendResponse(200, "<h1>Home </h1>");
-                        break;
-                    case "/about":
-                        sendResponse(200, "<h1>About Page</h1>");
-                        break;
-                    case "/hello":
-                        sendResponse(200, "<h1>Hello User!</h1>");
-                        break;
-                    default:
-                        sendResponse(404, "<h1>404 Not Found</h1>");
-                        break;
+                    case "/"      -> sendResponse(200, "<h1>Home</h1>");
+                    case "/about" -> sendResponse(200, "<h1>About Page</h1>");
+                    case "/hello" -> sendResponse(200, "<h1>Hello User!</h1>");
+                    default -> sendResponse(404, "<h1>404 Not Found</h1>");
                 }
 
             } catch (IOException e) {
@@ -100,6 +118,28 @@ public class WebServer{
             outputStream.print("\r\n");
             outputStream.print(body);
             outputStream.flush();
+        }
+
+        private void doWebSocketHandshake(String clientKey){
+            try {
+                String magicGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+                String acceptKey = Base64.getEncoder().encodeToString(
+                        MessageDigest.getInstance("SHA-1")
+                                .digest((clientKey + magicGUID).getBytes(StandardCharsets.UTF_8))
+                );
+
+                PrintWriter out = new PrintWriter(outputStream, true);
+                out.print("HTTP/1.1 101 Switching Protocols\r\n");
+                out.print("Upgrade: websocket\r\n");
+                out.print("Connection: Upgrade\r\n");
+                out.print("Sec-WebSocket-Accept: " + acceptKey + "\r\n");
+                out.print("\r\n");
+                out.flush();
+
+                System.out.println("WebSocket Handshake done.");
+            } catch (NoSuchAlgorithmException e) {
+                sendResponse(500,"<h1>Internal Server Error</h1>");
+            }
         }
     }
 
